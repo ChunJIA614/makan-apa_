@@ -1,0 +1,26 @@
+<svg width="512" height="512" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background Circle -->
+  <circle cx="256" cy="256" r="256" fill="#FF8C00"/>
+  
+  <!-- Bowl -->
+  <ellipse cx="256" cy="320" rx="140" ry="40" fill="#FFD700"/>
+  <path d="M 116 320 Q 116 380 256 400 Q 396 380 396 320" fill="#FFA500"/>
+  
+  <!-- Rice/Food -->
+  <ellipse cx="256" cy="280" rx="130" ry="80" fill="#FFFFFF"/>
+  <ellipse cx="240" cy="270" rx="40" ry="30" fill="#F5F5F5"/>
+  <ellipse cx="280" cy="275" rx="35" ry="25" fill="#F5F5F5"/>
+  <ellipse cx="250" cy="290" rx="30" ry="20" fill="#F5F5F5"/>
+  
+  <!-- Chopsticks -->
+  <rect x="180" y="180" width="8" height="160" rx="4" fill="#8B4513" transform="rotate(-35 184 260)"/>
+  <rect x="210" y="170" width="8" height="160" rx="4" fill="#A0522D" transform="rotate(-30 214 250)"/>
+  
+  <!-- Steam -->
+  <path d="M 200 200 Q 195 180 200 160" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.6"/>
+  <path d="M 240 190 Q 235 170 240 150" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.6"/>
+  <path d="M 280 195 Q 275 175 280 155" stroke="#FFFFFF" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.6"/>
+  
+  <!-- Text -->
+  <text x="256" y="450" font-family="Arial, sans-serif" font-size="48" font-weight="bold" text-anchor="middle" fill="#FFFFFF">MAKAN</text>
+</svg>

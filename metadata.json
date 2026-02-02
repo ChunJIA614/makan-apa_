@@ -1,0 +1,7 @@
+{
+  "name": "Makan Apa?",
+  "description": "A gamified Malaysian food decider using a slot machine interface and AI humor to solve decision fatigue.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}
