@@ -56,6 +56,7 @@ const App: React.FC = () => {
   const [googlePlacesRestaurants, setGooglePlacesRestaurants] = useState<Restaurant[]>([]);
   const [isLoadingGooglePlaces, setIsLoadingGooglePlaces] = useState(false);
   const [isGoogleMapsLoaded, setIsGoogleMapsLoaded] = useState(false);
+  const [lastFetchedLocation, setLastFetchedLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   // Load Google Maps Places library for restaurant search
   useEffect(() => {
@@ -74,13 +75,36 @@ const App: React.FC = () => {
     loadGoogleMaps();
   }, []);
 
+  // Helper to check if location changed significantly (>500m)
+  const hasLocationChanged = (loc1: { lat: number; lng: number } | null, loc2: { lat: number; lng: number } | null): boolean => {
+    if (!loc1 || !loc2) return true;
+    const R = 6371e3; // Earth's radius in meters
+    const φ1 = loc1.lat * Math.PI / 180;
+    const φ2 = loc2.lat * Math.PI / 180;
+    const Δφ = (loc2.lat - loc1.lat) * Math.PI / 180;
+    const Δλ = (loc2.lng - loc1.lng) * Math.PI / 180;
+    const a = Math.sin(Δφ / 2) * Math.sin(Δφ / 2) +
+              Math.cos(φ1) * Math.cos(φ2) *
+              Math.sin(Δλ / 2) * Math.sin(Δλ / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    const distance = R * c;
+    return distance > 500; // More than 500m is significant
+  };
+
   // Fetch restaurants using NEW Google Places API (google.maps.places.Place)
   useEffect(() => {
-    if (!userLocation || !isGoogleMapsLoaded || googlePlacesRestaurants.length > 0) return;
+    // Skip if no location or Maps not loaded
+    if (!userLocation || !isGoogleMapsLoaded) return;
+    
+    // Skip if location hasn't changed significantly
+    if (!hasLocationChanged(lastFetchedLocation, userLocation)) {
+      console.log('📍 Location unchanged, skipping restaurant fetch');
+      return;
+    }
 
     const fetchGooglePlaces = async () => {
       setIsLoadingGooglePlaces(true);
-      console.log('🍽️ Fetching restaurants using new Places API...');
+      console.log('🍽️ Fetching restaurants for location:', userLocation.lat.toFixed(5), userLocation.lng.toFixed(5));
       
       try {
         const allPlaces: Map<string, Restaurant> = new Map();
@@ -173,6 +197,7 @@ const App: React.FC = () => {
         console.log(`✅ Total restaurants found: ${finalPlaces.length}`);
         
         setGooglePlacesRestaurants(finalPlaces);
+        setLastFetchedLocation(userLocation);
       } catch (error) {
         console.error('Error fetching Google Places:', error);
       } finally {
@@ -181,7 +206,7 @@ const App: React.FC = () => {
     };
 
     fetchGooglePlaces();
-  }, [userLocation, isGoogleMapsLoaded, googlePlacesRestaurants.length]);
+  }, [userLocation, isGoogleMapsLoaded, lastFetchedLocation]);
 
   // New Restaurant Form State
   const [newPlace, setNewPlace] = useState({
@@ -302,8 +327,11 @@ const App: React.FC = () => {
   // Handle pinning location for restaurant search
   const handlePinLocationForSearch = async (location: { lat: number; lng: number }, address: string) => {
     console.log('📌 Pinning location for restaurant search:', address);
-    setPinnedLocation(location, address);
+    setPinnedLocation(location.lat, location.lng, address);
     setIsPinLocationModalOpen(false);
+    
+    // Reset last fetched location to force Google Places refetch
+    setLastFetchedLocation(null);
     
     // Force refresh to get restaurants at the new location
     setTimeout(() => {
@@ -316,6 +344,9 @@ const App: React.FC = () => {
     console.log('🔓 Clearing pinned location');
     await clearPinnedLocation();
     setIsPinLocationModalOpen(false);
+    
+    // Reset last fetched location to force Google Places refetch
+    setLastFetchedLocation(null);
     
     // Refresh to get restaurants at GPS location
     setTimeout(() => {
@@ -361,15 +392,24 @@ const App: React.FC = () => {
 
   // Get unique restaurants combining Google Places + user lists
   const uniqueRestaurants = React.useMemo(() => {
+    // Extract restaurant objects from SavedRestaurant arrays
+    const favRestaurants = lists.favorites.map(item => item.restaurant).filter(r => r && r.location);
+    const willVisitRestaurants = lists.willVisit.map(item => item.restaurant).filter(r => r && r.location);
+    const historyRestaurants = lists.history.map(item => item.restaurant).filter(r => r && r.location);
+    
     const combined = [
       ...googlePlacesRestaurants,
       ...allRestaurants,
-      ...lists.favorites,
-      ...lists.willVisit,
-      ...lists.history
+      ...favRestaurants,
+      ...willVisitRestaurants,
+      ...historyRestaurants
     ];
     const seen = new Set<string>();
     return combined.filter(r => {
+      // Validate restaurant has valid location data
+      if (!r || !r.id || !r.location || typeof r.location.lat !== 'number' || typeof r.location.lng !== 'number') {
+        return false;
+      }
       if (seen.has(r.id)) return false;
       seen.add(r.id);
       return true;
@@ -382,9 +422,12 @@ const App: React.FC = () => {
       {/* HEADER */}
       <header className="navbar bg-base-100 z-50 px-4 h-16 border-b border-base-200 justify-between flex-shrink-0">
         <div className="flex-1">
-          <span className="text-xl font-bold tracking-tight text-brand-secondary">
-            MAKAN <span className="text-brand-primary">APA?</span>
-          </span>
+          <button 
+            onClick={() => setCurrentView('slot')} 
+            className="flex items-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+          >
+            <img src="/logo.png" alt="Makan Apa?" className="h-10 w-10 rounded-lg" />
+          </button>
           {userLocation && (
             <button 
               className={`badge badge-sm ml-2 cursor-pointer hover:opacity-80 transition-opacity ${
@@ -477,7 +520,7 @@ const App: React.FC = () => {
         {currentView === 'list' && (
           <div className="flex-grow overflow-y-auto p-4 w-full max-w-lg mx-auto">
             <RestaurantListView
-              restaurants={uniqueRestaurants}
+              restaurants={restaurants} // Updated to use filtered restaurants
               userLocation={userLocation}
               onSelectRestaurant={handleSelectRestaurant}
               onToggleFavorite={toggleFavorite}
@@ -493,7 +536,7 @@ const App: React.FC = () => {
         {currentView === 'map' && (
           <div className="flex-grow relative">
             <GoogleMapView
-              restaurants={uniqueRestaurants}
+              restaurants={restaurants} // Updated to use filtered restaurants
               userLocation={userLocation}
               selectedRestaurant={selectedRestaurant}
               onSelectRestaurant={handleSelectRestaurant}
@@ -602,7 +645,7 @@ const App: React.FC = () => {
       </main>
 
       {/* BOTTOM NAVIGATION */}
-      <nav className="btm-nav btm-nav-sm border-t border-base-200 bg-base-100 z-40">
+      <nav className="btm-nav btm-nav-sm border-t border-base-200 bg-base-100 z-[1100] flex-shrink-0">
         <button 
           className={currentView === 'slot' ? 'active text-primary' : ''}
           onClick={() => setCurrentView('slot')}
@@ -724,6 +767,7 @@ const App: React.FC = () => {
 
             <button 
               className="btn btn-primary w-full mt-2 rounded-xl text-white" 
+              style={{ marginBottom: '2rem' }} // Adjusted to ensure visibility
               onClick={() => {
                 refresh();
                 setIsSettingsOpen(false);
@@ -860,11 +904,6 @@ const App: React.FC = () => {
           onClear={handleClearPinnedLocation}
         />
       )}
-
-      {/* FOOTER */}
-      <footer className="bg-gray-800 text-white text-center py-4">
-        <p>&copy; 2026 Makan Apa. All rights reserved.</p>
-      </footer>
     </div>
   );
 };

@@ -46,17 +46,22 @@ export const RestaurantListView: React.FC<RestaurantListViewProps> = ({
   isWillVisit,
   loading
 }) => {
+  // Filter out restaurants with invalid location data
+  const validRestaurants = React.useMemo(() => {
+    return restaurants.filter(r => r && r.location && typeof r.location.lat === 'number' && typeof r.location.lng === 'number');
+  }, [restaurants]);
+
   // Sort restaurants by distance if user location is available
   const sortedRestaurants = React.useMemo(() => {
-    if (!userLocation) return restaurants;
+    if (!userLocation) return validRestaurants;
     
-    return [...restaurants]
+    return [...validRestaurants]
       .map(r => ({
         ...r,
         distance: calculateDistance(userLocation, r.location)
       }))
       .sort((a, b) => (a.distance || 0) - (b.distance || 0));
-  }, [restaurants, userLocation]);
+  }, [validRestaurants, userLocation]);
 
   // Remove duplicates based on ID
   const uniqueRestaurants = React.useMemo(() => {

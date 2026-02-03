@@ -90,10 +90,14 @@ export const GoogleMapView: React.FC<GoogleMapViewProps> = ({
 }) => {
   const [isTrackingLocation, setIsTrackingLocation] = useState(true);
 
-  // Remove duplicates
+  // Remove duplicates and filter out invalid restaurants
   const uniqueRestaurants = useMemo(() => {
     const seen = new Set<string>();
     return restaurants.filter(r => {
+      // Validate restaurant has valid location data
+      if (!r || !r.location || typeof r.location.lat !== 'number' || typeof r.location.lng !== 'number') {
+        return false;
+      }
       if (seen.has(r.id)) return false;
       seen.add(r.id);
       return true;
@@ -220,7 +224,7 @@ export const GoogleMapView: React.FC<GoogleMapViewProps> = ({
 
       {/* Selected Restaurant Card */}
       {selectedRestaurant && (
-        <div className="absolute bottom-4 left-4 right-4 z-[1000]">
+        <div className="absolute bottom-20 left-4 right-4 z-[1000]">
           <div className="card card-side bg-base-100 shadow-xl">
             <figure className="w-28 h-28 flex-shrink-0">
               {selectedRestaurant.imageUrl ? (

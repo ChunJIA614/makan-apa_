@@ -40,8 +40,8 @@ export const useRestaurants = () => {
       return;
     }
     
-    // Skip if already fetching for this location (within 200m)
-    if (!forceRefresh && lastFetchLocationRef.current) {
+    // Skip if already fetching for this location (within 200m), but always fetch for pinned locations
+    if (!forceRefresh && !isLocationPinned && lastFetchLocationRef.current) {
       const distance = calculateDistance(
         userLocation.lat, userLocation.lng,
         lastFetchLocationRef.current.lat, lastFetchLocationRef.current.lng
@@ -57,7 +57,7 @@ export const useRestaurants = () => {
     hasFetchedRef.current = true;
     lastFetchLocationRef.current = userLocation;
     
-    console.log(`🍽️ Fetching restaurants (${locationSource} location, ${locationAccuracy?.toFixed(0) || '?'}m accuracy)`);
+    console.log(`🍽️ Fetching restaurants (${locationSource} location${isLocationPinned ? ' - PINNED' : ''}, ${locationAccuracy?.toFixed(0) || '?'}m accuracy)`);
     
     try {
       const restaurants = await fetchNearbyRestaurantsWithCache({
@@ -80,14 +80,15 @@ export const useRestaurants = () => {
     } finally {
       setLoading(false);
     }
-  }, [userLocation, filters.radius, locationSource, locationAccuracy]);
+  }, [userLocation, filters.radius, locationSource, locationAccuracy, isLocationPinned]);
 
-  // Auto-fetch when location becomes available
+  // Auto-fetch when location becomes available or changes (including pinned locations)
   useEffect(() => {
     if (userLocation && !locationLoading) {
-      fetchRestaurants();
+      // Force refresh when location is pinned to ensure we get restaurants for new location
+      fetchRestaurants(isLocationPinned);
     }
-  }, [userLocation, locationLoading, fetchRestaurants]);
+  }, [userLocation, locationLoading, isLocationPinned, fetchRestaurants]);
 
   // Filter Logic
   const applyFilters = useCallback(() => {
@@ -98,8 +99,7 @@ export const useRestaurants = () => {
       return true; 
     });
     
-    const displayList = [...filtered, ...filtered, ...filtered] as Restaurant[];
-    setRestaurants(displayList.sort(() => 0.5 - Math.random()));
+    setRestaurants(filtered);
   }, [allRestaurants, filters]);
 
   useEffect(() => {

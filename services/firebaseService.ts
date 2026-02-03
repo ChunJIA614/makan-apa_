@@ -12,6 +12,21 @@ import {
 import { db } from '../firebase';
 import { Restaurant, SavedRestaurant, ListType, UserLists } from '../types';
 
+// Helper function to remove undefined values from an object (Firestore doesn't accept undefined)
+const removeUndefined = <T extends object>(obj: T): T => {
+  const cleaned: any = {};
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        cleaned[key] = removeUndefined(value);
+      } else {
+        cleaned[key] = value;
+      }
+    }
+  }
+  return cleaned as T;
+};
+
 // For now, we'll use a device-based ID. In production, use Firebase Auth.
 const getDeviceId = (): string => {
   let deviceId = localStorage.getItem('makan_device_id');
@@ -88,18 +103,21 @@ export const addToList = async (
 ): Promise<void> => {
   const userDocRef = getUserDocRef();
   
+  // Sanitize restaurant data to remove undefined values
+  const cleanedRestaurant = removeUndefined(restaurant);
+  
   const savedRestaurant: SavedRestaurant = {
-    restaurant,
+    restaurant: cleanedRestaurant,
     savedAt: Date.now(),
-    notes
+    ...(notes !== undefined && { notes })
   };
   
   // First, remove if already exists (to avoid duplicates)
   const lists = await getUserLists();
   const existingList = lists[listType];
-  const filtered = existingList.filter(
-    item => item.restaurant.id !== restaurant.id
-  );
+  const filtered = existingList
+    .filter(item => item.restaurant.id !== restaurant.id)
+    .map(item => removeUndefined(item)); // Sanitize existing items too
   
   await updateDoc(userDocRef, {
     [listType]: [...filtered, savedRestaurant],
@@ -116,9 +134,9 @@ export const removeFromList = async (
   const lists = await getUserLists();
   const existingList = lists[listType];
   
-  const filtered = existingList.filter(
-    item => item.restaurant.id !== restaurantId
-  );
+  const filtered = existingList
+    .filter(item => item.restaurant.id !== restaurantId)
+    .map(item => removeUndefined(item)); // Sanitize existing items
   
   await updateDoc(userDocRef, {
     [listType]: filtered,
@@ -131,14 +149,17 @@ export const addToHistory = async (restaurant: Restaurant): Promise<void> => {
   const userDocRef = getUserDocRef();
   const lists = await getUserLists();
   
-  // Remove if already in history
-  let history = lists.history.filter(
-    item => item.restaurant.id !== restaurant.id
-  );
+  // Remove if already in history and sanitize existing items
+  let history = lists.history
+    .filter(item => item.restaurant.id !== restaurant.id)
+    .map(item => removeUndefined(item));
+  
+  // Sanitize restaurant data to remove undefined values
+  const cleanedRestaurant = removeUndefined(restaurant);
   
   // Add new entry at the beginning
   const savedRestaurant: SavedRestaurant = {
-    restaurant,
+    restaurant: cleanedRestaurant,
     savedAt: Date.now()
   };
   

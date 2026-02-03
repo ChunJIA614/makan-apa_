@@ -14,34 +14,48 @@ export default defineConfig(({ mode }) => {
         react(),
         VitePWA({
           registerType: 'autoUpdate',
-          includeAssets: ['favicon.ico', 'icons/*.png'],
+          includeAssets: ['logo.png', 'favicon.ico'],
           manifest: {
             name: 'Makan Apa? - Cari Makan Lah',
             short_name: 'Makan Apa?',
             description: 'Find the best restaurants near you with AI recommendations',
             theme_color: '#FF8C00',
-            background_color: '#FFD700',
+            background_color: '#FFFFFF',
             display: 'standalone',
             scope: '/',
             start_url: '/',
             orientation: 'portrait',
             icons: [
               {
-                src: '/icons/icon-192x192.png',
+                src: '/logo.png',
                 sizes: '192x192',
                 type: 'image/png',
-                purpose: 'any maskable'
+                purpose: 'any'
               },
               {
-                src: '/icons/icon-512x512.png',
+                src: '/logo.png',
                 sizes: '512x512',
                 type: 'image/png',
-                purpose: 'any maskable'
+                purpose: 'any'
+              },
+              {
+                src: '/logo.png',
+                sizes: '192x192',
+                type: 'image/png',
+                purpose: 'maskable'
+              },
+              {
+                src: '/logo.png',
+                sizes: '512x512',
+                type: 'image/png',
+                purpose: 'maskable'
               }
             ]
           },
           workbox: {
-            globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+            globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
+            globIgnores: ['**/logo.png'],
+            maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MB
             runtimeCaching: [
               {
                 urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
